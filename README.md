@@ -7,7 +7,7 @@ Self-hosted Go telemetry relay with authenticated ingestion, SQLite storage, ses
 > [!WARNING]
 > Experimental software. Not validated for vehicle use. Do not flash files produced by FreeBeamer.
 
-Receives telemetry from CLI/mobile clients and serves live data to desktop consumers. Supports client keys, session/capability negotiation, replay, and SQLite persistence.
+Receives telemetry from CLI/mobile clients and serves live data to desktop consumers. Supports Ed25519 device pairing with challenge/session auth, session/capability negotiation, replay, and SQLite persistence.
 
 See [deployment instructions](deploy/README.md). The `relay` Go package is exported so companion applications can run integration tests against the real server; its API is experimental.
 
