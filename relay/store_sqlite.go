@@ -23,6 +23,9 @@ var sessionSchema string
 //go:embed migrations/0003_device_auth.sql
 var deviceAuthSchema string
 
+//go:embed migrations/0004_device_logs.sql
+var deviceLogsSchema string
+
 // SQLiteStore is a Store backed by modernc.org/sqlite, a pure-Go
 // driver — chosen so the relay binary and its Docker image stay
 // cgo-free. This is a short rolling buffer for live-feed reconnect and
@@ -67,7 +70,7 @@ func NewSQLiteStore(path string) (*SQLiteStore, error) {
 		db.Close()
 		return nil, err
 	}
-	if version > 3 {
+	if version > 4 {
 		db.Close()
 		return nil, fmt.Errorf("relay: unsupported schema version %d", version)
 	}
@@ -101,6 +104,12 @@ func NewSQLiteStore(path string) (*SQLiteStore, error) {
 		if err = tx.Commit(); err != nil {
 			db.Close()
 			return nil, err
+		}
+	}
+	if version < 4 {
+		if _, err := db.Exec(deviceLogsSchema); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("relay: migrate device logs: %w", err)
 		}
 	}
 	return &SQLiteStore{db: db}, nil
@@ -450,4 +459,59 @@ func (s *SQLiteStore) PruneSamplesOlderThan(ctx context.Context, cutoff time.Tim
 		return 0, err
 	}
 	return count, tx.Commit()
+}
+
+func (s *SQLiteStore) SaveDeviceLog(ctx context.Context, entry DeviceLog) (bool, error) {
+	result, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO device_logs
+		(client_id, upload_id, reason, app_version, created_at, received_at, size, body)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		entry.ClientID, entry.UploadID, entry.Reason, entry.AppVersion,
+		normalizeTime(entry.CreatedAt), normalizeTime(entry.ReceivedAt), len(entry.Body), entry.Body)
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n == 1, err
+}
+
+func (s *SQLiteStore) ListDeviceLogs(ctx context.Context, clientID string, limit int) ([]DeviceLog, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT l.client_id, COALESCE(c.display_name, ''), l.upload_id,
+		l.reason, l.app_version, l.created_at, l.received_at, l.size
+		FROM device_logs l LEFT JOIN clients c ON c.id = l.client_id
+		WHERE (? = '' OR l.client_id = ?)
+		ORDER BY l.received_at DESC LIMIT ?`, clientID, clientID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	logs := []DeviceLog{}
+	for rows.Next() {
+		var l DeviceLog
+		if err := rows.Scan(&l.ClientID, &l.ClientName, &l.UploadID, &l.Reason, &l.AppVersion, &l.CreatedAt, &l.ReceivedAt, &l.Size); err != nil {
+			return nil, err
+		}
+		logs = append(logs, l)
+	}
+	return logs, rows.Err()
+}
+
+func (s *SQLiteStore) GetDeviceLog(ctx context.Context, clientID, uploadID string) (DeviceLog, error) {
+	var l DeviceLog
+	err := s.db.QueryRowContext(ctx, `SELECT l.client_id, COALESCE(c.display_name, ''), l.upload_id,
+		l.reason, l.app_version, l.created_at, l.received_at, l.size, l.body
+		FROM device_logs l LEFT JOIN clients c ON c.id = l.client_id
+		WHERE l.client_id = ? AND l.upload_id = ?`, clientID, uploadID).
+		Scan(&l.ClientID, &l.ClientName, &l.UploadID, &l.Reason, &l.AppVersion, &l.CreatedAt, &l.ReceivedAt, &l.Size, &l.Body)
+	if errors.Is(err, sql.ErrNoRows) {
+		return DeviceLog{}, ErrDeviceLogNotFound
+	}
+	return l, err
+}
+
+func (s *SQLiteStore) PruneDeviceLogsOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
+	result, err := s.db.ExecContext(ctx, `DELETE FROM device_logs WHERE received_at < ?`, normalizeTime(cutoff))
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

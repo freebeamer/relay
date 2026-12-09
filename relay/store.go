@@ -21,6 +21,24 @@ var ErrSampleConflict = errors.New("relay: sample/session identity conflict")
 // used to distinguish "wrong token" from "someone already used it".
 var ErrPairingLinkInvalid = errors.New("relay: pairing link invalid, expired, or already used")
 
+// ErrDeviceLogNotFound is returned by GetDeviceLog for an unknown log.
+var ErrDeviceLogNotFound = errors.New("relay: device log not found")
+
+// DeviceLog is a connection log a paired device published for review
+// (see deviceLogUploadHandler). Body is plain text; it is empty in
+// listings.
+type DeviceLog struct {
+	ClientID    string    `json:"client_id"`
+	ClientName  string    `json:"client_name,omitempty"`
+	UploadID    string    `json:"upload_id"`
+	Reason      string    `json:"reason"`
+	AppVersion  string    `json:"app_version"`
+	CreatedAt   time.Time `json:"created_at"`
+	ReceivedAt  time.Time `json:"received_at"`
+	Size        int       `json:"size"`
+	Body        string    `json:"body,omitempty"`
+}
+
 // ErrSessionInvalid is returned when a device session token doesn't
 // match any session, or matches one that's expired or revoked.
 var ErrSessionInvalid = errors.New("relay: session token invalid, expired, or revoked")
@@ -103,6 +121,17 @@ type Store interface {
 	// PruneSamplesOlderThan deletes every sample received before
 	// cutoff, across all clients, and reports how many were removed.
 	PruneSamplesOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
+
+	// SaveDeviceLog stores a log a device published for review. A repeat
+	// of the same (ClientID, UploadID) is ignored and reports stored=false.
+	SaveDeviceLog(ctx context.Context, entry DeviceLog) (stored bool, err error)
+	// ListDeviceLogs returns up to limit logs, newest first, without
+	// Body. An empty clientID includes all clients.
+	ListDeviceLogs(ctx context.Context, clientID string, limit int) ([]DeviceLog, error)
+	// GetDeviceLog returns one log with Body, or ErrDeviceLogNotFound.
+	GetDeviceLog(ctx context.Context, clientID, uploadID string) (DeviceLog, error)
+	// PruneDeviceLogsOlderThan deletes logs received before cutoff.
+	PruneDeviceLogsOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
 
 	Close() error
 }
