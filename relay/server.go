@@ -36,6 +36,9 @@ type Config struct {
 	// SessionTTL is how long a device session token stays valid;
 	// defaults to 24 hours if zero.
 	SessionTTL time.Duration
+	// LogRetention is how long published device logs are kept for
+	// review; defaults to 30 days if zero.
+	LogRetention time.Duration
 }
 
 // Server is the relay's HTTP server: routes, auth, the live-feed hub
@@ -45,6 +48,7 @@ type Server struct {
 	store      Store
 	pruneAfter time.Duration
 	pruneEvery time.Duration
+	logsAfter  time.Duration
 }
 
 // NewServer builds a Server listening on addr. Call Serve to run it.
@@ -67,6 +71,10 @@ func NewServer(addr string, cfg Config) (*Server, error) {
 	challengeTTL := cfg.ChallengeTTL
 	if challengeTTL == 0 {
 		challengeTTL = 2 * time.Minute
+	}
+	logRetention := cfg.LogRetention
+	if logRetention == 0 {
+		logRetention = 30 * 24 * time.Hour
 	}
 	sessionTTL := cfg.SessionTTL
 	if sessionTTL == 0 {
@@ -93,12 +101,16 @@ func NewServer(addr string, cfg Config) (*Server, error) {
 	mux.HandleFunc("POST /v1/auth/challenge", challengeHandler(cfg.Store, challenges, challengeTTL))
 	mux.HandleFunc("POST /v1/auth/session", sessionHandler(cfg.Store, challenges, sessionTTL))
 	mux.HandleFunc("POST /v1/auth/logout", logoutHandler(cfg.Store))
+	mux.HandleFunc("POST /v1/logs", deviceLogUploadHandler(cfg.Store))
+	mux.HandleFunc("GET /v1/logs", requireAdminAuth(cfg.AdminToken, deviceLogListHandler(cfg.Store)))
+	mux.HandleFunc("GET /v1/logs/{client}/{upload}", requireAdminAuth(cfg.AdminToken, deviceLogGetHandler(cfg.Store)))
 
 	return &Server{
 		httpServer: &http.Server{Addr: addr, Handler: mux},
 		store:      cfg.Store,
 		pruneAfter: pruneAfter,
 		pruneEvery: pruneEvery,
+		logsAfter:  logRetention,
 	}, nil
 }
 
@@ -136,6 +148,9 @@ func (s *Server) pruneLoop(ctx context.Context) {
 			cutoff := time.Now().Add(-s.pruneAfter)
 			if _, err := s.store.PruneSamplesOlderThan(ctx, cutoff); err != nil {
 				log.Printf("relay: prune: %v", err)
+			}
+			if _, err := s.store.PruneDeviceLogsOlderThan(ctx, time.Now().Add(-s.logsAfter)); err != nil {
+				log.Printf("relay: prune logs: %v", err)
 			}
 		}
 	}

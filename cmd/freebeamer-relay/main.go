@@ -24,6 +24,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return serveCommand(args[1:], stdout, stderr)
 	case "client":
 		return clientCommand(args[1:], stdout, stderr)
+	case "logs":
+		return logsCommand(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
 		return nil
@@ -35,10 +37,12 @@ func run(args []string, stdout, stderr io.Writer) error {
 const usage = `freebeamer-relay: FreeBeamer telemetry relay service
 
 Usage:
-  freebeamer-relay serve [--addr HOST:PORT] [--db PATH] [--admin-token TOKEN] [--prune-after DURATION] [--prune-interval DURATION]
+  freebeamer-relay serve [--addr HOST:PORT] [--db PATH] [--admin-token TOKEN] [--prune-after DURATION] [--prune-interval DURATION] [--log-retention DURATION]
   freebeamer-relay client pairing-link create --name NAME [--db PATH] [--public-url URL] [--ttl DURATION]
   freebeamer-relay client list [--db PATH]
   freebeamer-relay client revoke ID [--db PATH]
+  freebeamer-relay logs list [--db PATH] [--client ID] [--limit N]
+  freebeamer-relay logs get CLIENT_ID UPLOAD_ID [--db PATH]
 
 A device redeems a pairing link itself (POST /v1/pair with its own
 Ed25519 public key) — there's no separate CLI step to install a key.

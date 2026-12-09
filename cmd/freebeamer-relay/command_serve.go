@@ -22,6 +22,7 @@ func serveCommand(args []string, stdout, stderr io.Writer) error {
 	adminToken := set.String("admin-token", os.Getenv("FREEBEAMER_RELAY_ADMIN_TOKEN"), "admin bearer token (defaults to $FREEBEAMER_RELAY_ADMIN_TOKEN)")
 	pruneAfter := set.Duration("prune-after", 30*time.Minute, "how long to retain samples before pruning")
 	pruneInterval := set.Duration("prune-interval", 5*time.Minute, "how often to run the retention sweep")
+	logRetention := set.Duration("log-retention", 30*24*time.Hour, "how long to keep device logs published for review")
 	if err := set.Parse(args); err != nil {
 		return err
 	}
@@ -40,6 +41,7 @@ func serveCommand(args []string, stdout, stderr io.Writer) error {
 		AdminToken:    *adminToken,
 		PruneAfter:    *pruneAfter,
 		PruneInterval: *pruneInterval,
+		LogRetention:  *logRetention,
 	})
 	if err != nil {
 		return err
