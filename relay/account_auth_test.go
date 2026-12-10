@@ -20,7 +20,9 @@ import (
 
 type localAccounts struct{ v *token.Verifier }
 
-func (l localAccounts) Verify(_ context.Context, raw string) (token.Claims, error) { return l.v.Verify(raw) }
+func (l localAccounts) Verify(_ context.Context, raw string) (token.Claims, error) {
+	return l.v.Verify(raw)
+}
 
 const testGarage = "5a343888-66c3-44a1-8157-d412e5fe28d6"
 
