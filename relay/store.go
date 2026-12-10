@@ -28,15 +28,15 @@ var ErrDeviceLogNotFound = errors.New("relay: device log not found")
 // (see deviceLogUploadHandler). Body is plain text; it is empty in
 // listings.
 type DeviceLog struct {
-	ClientID    string    `json:"client_id"`
-	ClientName  string    `json:"client_name,omitempty"`
-	UploadID    string    `json:"upload_id"`
-	Reason      string    `json:"reason"`
-	AppVersion  string    `json:"app_version"`
-	CreatedAt   time.Time `json:"created_at"`
-	ReceivedAt  time.Time `json:"received_at"`
-	Size        int       `json:"size"`
-	Body        string    `json:"body,omitempty"`
+	ClientID   string    `json:"client_id"`
+	ClientName string    `json:"client_name,omitempty"`
+	UploadID   string    `json:"upload_id"`
+	Reason     string    `json:"reason"`
+	AppVersion string    `json:"app_version"`
+	CreatedAt  time.Time `json:"created_at"`
+	ReceivedAt time.Time `json:"received_at"`
+	Size       int       `json:"size"`
+	Body       string    `json:"body,omitempty"`
 }
 
 // ErrSessionInvalid is returned when a device session token doesn't
@@ -118,6 +118,11 @@ type Store interface {
 	// samples for clientID, oldest first (the order a live feed's
 	// backfill burst should replay them in). An empty clientID includes all clients.
 	RecentSamples(ctx context.Context, clientID string, limit int) ([]telemetry.Sample, error)
+	// SessionSamples returns up to limit retained samples of one
+	// telemetry session, across clients, with a sequence greater than
+	// afterSequence (-1 for all), in sequence order. It lets a consumer
+	// that was offline recover what the live feed sent meanwhile.
+	SessionSamples(ctx context.Context, sessionID string, afterSequence int64, limit int) ([]telemetry.Sample, error)
 	// PruneSamplesOlderThan deletes every sample received before
 	// cutoff, across all clients, and reports how many were removed.
 	PruneSamplesOlderThan(ctx context.Context, cutoff time.Time) (int64, error)

@@ -75,6 +75,12 @@ same container; the nginx template proxies everything (including the
 WebSocket upgrade) to it. See [the relay design](https://github.com/freebeamer/core/blob/main/docs/freebeamer-relay-v0-plan.md) for
 the full API.
 
+`GET /v1/sessions/{session}/samples` (admin token) returns one telemetry
+session's samples still within retention (`--prune-after`, 30 minutes by
+default) in sequence order, 1000 at a time (`after_sequence`, `limit`). The
+vehicles service uses it to recover readings the live feed sent while it
+was down.
+
 ## Redeploying after a code change
 
 Re-run the same `ansible-playbook` command — `docker compose up -d

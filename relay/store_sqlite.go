@@ -440,6 +440,37 @@ func (s *SQLiteStore) RecentSamples(ctx context.Context, clientID string, limit 
 	return samples, nil
 }
 
+func (s *SQLiteStore) SessionSamples(ctx context.Context, sessionID string, afterSequence int64, limit int) ([]telemetry.Sample, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT sample_json, ts_received FROM samples
+		 WHERE session_id = ? AND sequence > ? AND sample_json IS NOT NULL
+		 ORDER BY sequence, id
+		 LIMIT ?`,
+		sessionID, afterSequence, limit,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("relay: session samples: %w", err)
+	}
+	defer rows.Close()
+	samples := []telemetry.Sample{}
+	for rows.Next() {
+		var (
+			sample   telemetry.Sample
+			encoded  string
+			received time.Time
+		)
+		if err := rows.Scan(&encoded, &received); err != nil {
+			return nil, fmt.Errorf("relay: session samples: %w", err)
+		}
+		if err := json.Unmarshal([]byte(encoded), &sample); err != nil {
+			return nil, fmt.Errorf("relay: session samples: %w", err)
+		}
+		sample.ReceivedAt = &received
+		samples = append(samples, sample)
+	}
+	return samples, rows.Err()
+}
+
 func (s *SQLiteStore) PruneSamplesOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
