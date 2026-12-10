@@ -38,6 +38,7 @@ const usage = `freebeamer-relay: FreeBeamer telemetry relay service
 
 Usage:
   freebeamer-relay serve [--addr HOST:PORT] [--db PATH] [--admin-token TOKEN] [--prune-after DURATION] [--prune-interval DURATION] [--log-retention DURATION]
+                   [--accounts-jwks-url URL --garage-id ID]
   freebeamer-relay client pairing-link create --name NAME [--db PATH] [--public-url URL] [--ttl DURATION]
   freebeamer-relay client list [--db PATH]
   freebeamer-relay client revoke ID [--db PATH]
@@ -48,6 +49,10 @@ A device redeems a pairing link itself (POST /v1/pair with its own
 Ed25519 public key) — there's no separate CLI step to install a key.
 
 --admin-token defaults to $FREEBEAMER_RELAY_ADMIN_TOKEN.
+--accounts-jwks-url and --garage-id (defaults $FREEBEAMER_ACCOUNTS_JWKS_URL and
+$FREEBEAMER_GARAGE_ID) let that garage's members use the live feed, catalog,
+clients and session samples (right live.read) and create pairing links
+(devices.pair) with their FreeBeamer access token. The admin token keeps working.
 `
 
 func usageError() error {

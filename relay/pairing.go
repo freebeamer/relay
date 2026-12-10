@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -50,6 +51,9 @@ func pairingHandler(store Store, defaultTTL time.Duration) http.HandlerFunc {
 		if _, err := store.CreatePairingLink(r.Context(), hashToken(token), req.DisplayName, expiresAt); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to create pairing link")
 			return
+		}
+		if account, ok := accountFromContext(r.Context()); ok {
+			log.Printf("relay: pairing link created by account %s", account.AccountID)
 		}
 
 		resp := relayapi.PairingLinkResponse{

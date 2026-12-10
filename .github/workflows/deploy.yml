@@ -37,6 +37,9 @@ jobs:
           ADMIN_TOKEN: ${{ secrets.RELAY_ADMIN_TOKEN }}
           DOMAIN: ${{ secrets.RELAY_DOMAIN }}
           CERTBOT_EMAIL: ${{ secrets.RELAY_CERTBOT_EMAIL }}
+          # Optional, together: accept FreeBeamer access tokens.
+          ACCOUNTS_JWKS_URL: ${{ secrets.RELAY_ACCOUNTS_JWKS_URL }}
+          GARAGE_ID: ${{ secrets.RELAY_GARAGE_ID }}
         run: |
           missing=""
           for name in SSH_KEY DEPLOY_HOST DEPLOY_KNOWN_HOSTS ADMIN_TOKEN DOMAIN CERTBOT_EMAIL; do
@@ -50,6 +53,11 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          printf 'FREEBEAMER_RELAY_ADMIN_TOKEN=%s\nRELAY_DOMAIN=%s\nRELAY_CERTBOT_EMAIL=%s\n' \
-              "$ADMIN_TOKEN" "$DOMAIN" "$CERTBOT_EMAIL" |
+          {
+            printf 'FREEBEAMER_RELAY_ADMIN_TOKEN=%s\nRELAY_DOMAIN=%s\nRELAY_CERTBOT_EMAIL=%s\n' \
+              "$ADMIN_TOKEN" "$DOMAIN" "$CERTBOT_EMAIL"
+            if [ -n "$ACCOUNTS_JWKS_URL$GARAGE_ID" ]; then
+              printf 'FREEBEAMER_ACCOUNTS_JWKS_URL=%s\nFREEBEAMER_GARAGE_ID=%s\n' "$ACCOUNTS_JWKS_URL" "$GARAGE_ID"
+            fi
+          } |
             ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes "source@$DEPLOY_HOST"
