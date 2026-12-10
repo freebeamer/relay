@@ -19,6 +19,13 @@ var errAdminTokenRequired = errors.New("relay: admin token is required")
 type Config struct {
 	Store      Store
 	AdminToken string
+	// AccountTokens and GarageID, set together, let members of that
+	// garage use the operator routes with an accounts access token:
+	// live.read for the live feed, catalog, clients and session
+	// samples; devices.pair for pairing links. The admin token keeps
+	// working, and device logs stay admin-only.
+	AccountTokens AccountTokens
+	GarageID      string
 	// PruneAfter is how long a sample is retained before the
 	// background sweep deletes it; defaults to 30 minutes if zero.
 	// This is a short rolling buffer for live-feed reconnect/backfill,
@@ -89,15 +96,15 @@ func NewServer(addr string, cfg Config) (*Server, error) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(telemetry.RelayCapabilities())
 	}))
-	mux.HandleFunc("GET /v1/live", requireAdminAuth(cfg.AdminToken, liveHandler(cfg.Store, hub)))
-	mux.HandleFunc("GET /v1/clients", requireAdminAuth(cfg.AdminToken, clientsHandler(cfg.Store)))
-	mux.HandleFunc("GET /v1/sessions/{session}/samples", requireAdminAuth(cfg.AdminToken, sessionSamplesHandler(cfg.Store)))
+	mux.HandleFunc("GET /v1/live", requireOperator(cfg, "live.read", liveHandler(cfg.Store, hub)))
+	mux.HandleFunc("GET /v1/clients", requireOperator(cfg, "live.read", clientsHandler(cfg.Store)))
+	mux.HandleFunc("GET /v1/sessions/{session}/samples", requireOperator(cfg, "live.read", sessionSamplesHandler(cfg.Store)))
 	mux.HandleFunc("GET /healthz", healthzHandler())
-	mux.HandleFunc("GET /v1/catalog", requireAdminAuth(cfg.AdminToken, func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /v1/catalog", requireOperator(cfg, "live.read", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(telemetry.MonitorCatalog())
 	}))
-	mux.HandleFunc("POST /v1/pairing-links", requireAdminAuth(cfg.AdminToken, pairingHandler(cfg.Store, pairingLinkTTL)))
+	mux.HandleFunc("POST /v1/pairing-links", requireOperator(cfg, "devices.pair", pairingHandler(cfg.Store, pairingLinkTTL)))
 	mux.HandleFunc("POST /v1/pair", pairHandler(cfg.Store))
 	mux.HandleFunc("POST /v1/auth/challenge", challengeHandler(cfg.Store, challenges, challengeTTL))
 	mux.HandleFunc("POST /v1/auth/session", sessionHandler(cfg.Store, challenges, sessionTTL))

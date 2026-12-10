@@ -15,6 +15,8 @@ pass). All host-specific values are repository secrets
 | `RELAY_DEPLOY_HOST` | Host address |
 | `RELAY_DEPLOY_KNOWN_HOSTS` | Pinned host key line, from `ssh-keyscan -t ed25519 <host>` checked against a fingerprint you trust |
 | `RELAY_ADMIN_TOKEN` | `FREEBEAMER_RELAY_ADMIN_TOKEN` for the relay (24+ URL-safe characters) |
+| `RELAY_ACCOUNTS_JWKS_URL` | Optional, with `RELAY_GARAGE_ID`: the accounts service's `/.well-known/jwks.json` |
+| `RELAY_GARAGE_ID` | Optional: the garage whose members may use the relay with their FreeBeamer access token (`live.read`: live feed, catalog, clients, session samples; `devices.pair`: pairing links). The admin token keeps working. |
 | `RELAY_DOMAIN` | Public hostname, e.g. `telemetry.example.net` |
 | `RELAY_CERTBOT_EMAIL` | Let's Encrypt contact address |
 

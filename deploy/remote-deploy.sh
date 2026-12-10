@@ -15,7 +15,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   key=${line%%=*}
   value=${line#*=}
   case "$key" in
-    FREEBEAMER_RELAY_ADMIN_TOKEN | RELAY_DOMAIN | RELAY_CERTBOT_EMAIL) payload[$key]=$value ;;
+    FREEBEAMER_RELAY_ADMIN_TOKEN | RELAY_DOMAIN | RELAY_CERTBOT_EMAIL | FREEBEAMER_ACCOUNTS_JWKS_URL | FREEBEAMER_GARAGE_ID) payload[$key]=$value ;;
     *)
       echo "deploy: unexpected payload key: $key" >&2
       exit 1
@@ -37,10 +37,20 @@ require() {
 require FREEBEAMER_RELAY_ADMIN_TOKEN '^[A-Za-z0-9._~+/=-]{24,}$'
 require RELAY_DOMAIN '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'
 require RELAY_CERTBOT_EMAIL '^[^[:space:]@]+@[A-Za-z0-9.-]+$'
+# Optional, together: let the garage's members use their FreeBeamer
+# access tokens instead of the admin token.
+if [[ -n ${payload[FREEBEAMER_ACCOUNTS_JWKS_URL]:-} || -n ${payload[FREEBEAMER_GARAGE_ID]:-} ]]; then
+  require FREEBEAMER_ACCOUNTS_JWKS_URL '^https?://[A-Za-z0-9.:-]+(/[A-Za-z0-9._~/-]*)?$'
+  require FREEBEAMER_GARAGE_ID '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+fi
 
 umask 077
 env_file=$(mktemp .env.XXXXXX)
 printf 'FREEBEAMER_RELAY_ADMIN_TOKEN=%s\n' "${payload[FREEBEAMER_RELAY_ADMIN_TOKEN]}" >"$env_file"
+if [[ -n ${payload[FREEBEAMER_GARAGE_ID]:-} ]]; then
+  printf 'FREEBEAMER_ACCOUNTS_JWKS_URL=%s\nFREEBEAMER_GARAGE_ID=%s\n' \
+    "${payload[FREEBEAMER_ACCOUNTS_JWKS_URL]}" "${payload[FREEBEAMER_GARAGE_ID]}" >>"$env_file"
+fi
 mv "$env_file" .env
 
 exec ansible-playbook -i localhost, -c local deploy.yml \
