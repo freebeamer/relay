@@ -91,6 +91,7 @@ func NewServer(addr string, cfg Config) (*Server, error) {
 	}))
 	mux.HandleFunc("GET /v1/live", requireAdminAuth(cfg.AdminToken, liveHandler(cfg.Store, hub)))
 	mux.HandleFunc("GET /v1/clients", requireAdminAuth(cfg.AdminToken, clientsHandler(cfg.Store)))
+	mux.HandleFunc("GET /v1/sessions/{session}/samples", requireAdminAuth(cfg.AdminToken, sessionSamplesHandler(cfg.Store)))
 	mux.HandleFunc("GET /healthz", healthzHandler())
 	mux.HandleFunc("GET /v1/catalog", requireAdminAuth(cfg.AdminToken, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
