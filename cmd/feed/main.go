@@ -64,6 +64,8 @@ func main() {
 	period := flag.Duration("sweep-period", 20*time.Second, "time for one full min->max->min sweep")
 	deviceID := flag.String("device-id", "bench-feed", "synthetic device id")
 	seconds := flag.Int("seconds", 0, "run for N seconds then exit (0 = run until interrupted)")
+	sessionID := flag.String("session-id", "", "telemetry session ID to send under, e.g. a vehicles live session's telemetry_session.id (default: a new random one)")
+	vehicleLabel := flag.String("vehicle-label", "", "vehicle claim label to send with the session")
 	flag.Parse()
 
 	channels, err := parseChannels(*channelsSpec)
@@ -131,6 +133,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if *sessionID != "" {
+		session.ID = *sessionID
+	}
+	if *vehicleLabel != "" {
+		session.Vehicle = &telemetry.VehicleClaim{Label: *vehicleLabel}
+	}
+	fmt.Printf("session:      %s\n", session.ID)
 
 	interval := time.Duration(float64(time.Second) / *hz)
 	ticker := time.NewTicker(interval)
